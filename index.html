@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+<!--
+MIT License
+
+Copyright (c) 2026 DPD Tutorial Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this work and associated documentation files (the "Tutorial"), to deal
+in the Tutorial without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Tutorial, and to permit persons to whom the Tutorial is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Tutorial.
+
+THE TUTORIAL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE TUTORIAL OR THE USE OR OTHER DEALINGS IN
+THE TUTORIAL.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DPD Complex LMS / Newton / LS Tutorial</title>
+
+<script>
+  MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']]
+    },
+    svg: { fontCache: 'global' }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+
+<style>
+  :root {
+    --fg:        #1a1a1a;
+    --fg-soft:  #4a4a4a;
+    --bg:        #ffffff;
+    --bg-soft:  #f7f7f8;
+    --bg-code:  #f4f4f6;
+    --accent:    #2563eb;
+    --accent-2: #0ea5e9;
+    --border:    #e3e3e8;
+    --good:      #15803d;
+    --warn:      #b45309;
+    --bad:       #b91c1c;
+    --hl-tip:    #eff6ff;
+    --hl-warn:   #fffbeb;
+    --hl-bad:    #fef2f2;
+    --hl-good:   #f0fdf4;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont,
+                 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    line-height: 1.75;
+    font-size: 16px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    max-width: 1360px;
+    margin: 0 auto;
+    gap: 48px;
+    padding: 24px;
+  }
+
+  /* ---------- Sidebar TOC ---------- */
+  aside.toc {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    padding: 16px 12px;
+    border-right: 1px solid var(--border);
+    font-size: 14px;
+  }
+  aside.toc h2 {
+    margin: 0 0 12px 0;
+    font-size: 13px;
+    text-transform: uppercase;
+    color: var(--fg-soft);
+    letter-spacing: 0.08em;
+  }
+  aside.toc ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: toc;
+  }
+  aside.toc li {
+    counter-increment: toc;
+    margin: 4px 0;
+  }
+  aside.toc li::before {
+    content: counter(toc) ".";
+    color: var(--fg-soft);
+    margin-right: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  aside.toc a {
+    color: var(--fg-soft);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  aside.toc a:hover { color: var(--accent); }
+
+  /* ---------- Main content ---------- */
+  main { min-width: 0; }
+
+  header.title {
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 16px;
+    margin-bottom: 32px;
+  }
+  header.title h1 {
+    margin: 0 0 8px 0;
+    font-size: 28px;
+    color: var(--fg);
+  }
+  header.title p.sub {
+    margin: 0;
+    color: var(--fg-soft);
+    font-size: 15px;
+  }
+
+  section {
+    margin-bottom: 56px;
+  }
+  section > h2 {
+    font-size: 22px;
+    color: var(--accent);
+    border-left: 4px solid var(--accent);
+    padding-left: 12px;
+    margin: 0 0 16px 0;
+    scroll-margin-top: 16px;
+  }
+  section > h3 {
+    font-size: 18px;
+    color: var(--fg);
+    margin: 28px 0 10px 0;
+  }
+  section > h4 {
+    font-size: 16px;
+    color: var(--fg-soft);
+    margin: 20px 0 8px 0;
+  }
+
+  p { margin: 10px 0; }
+  ul, ol { padding-left: 24px; }
+  li { margin: 4px 0; }
+  strong { color: var(--fg); }
+
+  /* ---------- Boxes ---------- */
+  .box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    background: var(--bg-soft);
+  }
+  .box.tip   { background: var(--hl-tip);  border-left: 4px solid var(--accent);   }
+  .box.warn  { background: var(--hl-warn); border-left: 4px solid var(--warn);     }
+  .box.bad   { background: var(--hl-bad);  border-left: 4px solid var(--bad);      }
+  .box.good  { background: var(--hl-good); border-left: 4px solid var(--good);     }
+  .box .label {
+    font-weight: 700;
+    margin-right: 8px;
+    color: var(--fg);
+  }
+
+  /* ---------- Code & math ---------- */
+  pre, code {
+    font-family: "SF Mono", "JetBrains Mono", Consolas, Menlo, monospace;
+    font-size: 14px;
+  }
+  code {
+    background: var(--bg-code);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: #c026d3;
+  }
+  pre {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: var(--fg);
+  }
+
+  .ascii {
+    background: #fafafa;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    white-space: pre;
+    overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", Consolas, Menlo, monospace;
+    font-size: 13.5px;
+    color: var(--fg-soft);
+    line-height: 1.55;
+  }
+
+  /* ---------- Tables ---------- */
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 16px 0;
+    font-size: 14.5px;
+  }
+  th, td {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--bg-soft);
+    font-weight: 600;
+    color: var(--fg);
+  }
+  tr:nth-child(even) td { background: #fcfcfd; }
+  td.good { color: var(--good); font-weight: 600; }
+  td.bad  { color: var(--bad);  font-weight: 600; }
+  td.warn { color: var(--warn); font-weight: 600; }
+
+  /* ---------- Step / number badges ---------- */
+  .step {
+    display: inline-block;
+    background: var(--accent);
+    color: white;
+    width: 26px;
+    height: 26px;
+    line-height: 26px;
+    text-align: center;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+
+  /* ---------- Two-column compare ---------- */
+  .twocol {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .twocol > div {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+  }
+  .twocol h4 { margin-top: 0; }
+
+  /* ---------- Equation block ---------- */
+  .eqn {
+    background: var(--bg-soft);
+    border-left: 4px solid var(--accent-2);
+    padding: 12px 18px;
+    margin: 14px 0;
+    border-radius: 4px;
+    overflow-x: auto;
+  }
+
+  /* ---------- Footer ---------- */
+  footer {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    color: var(--fg-soft);
+    font-size: 14px;
+    text-align: center;
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; gap: 0; padding: 16px; }
+    aside.toc { position: static; max-height: none; border-right: none;
+                border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+    .twocol { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+<!-- ============== SIDEBAR TOC ============== -->
+<aside class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#intro">Introduction: What You Will Learn</a></li>
+    <li><a href="#direct-dpd">Direct DPD Architecture and Error Direction</a></li>
+    <li><a href="#math-basics">Math Foundations: Derivatives Step by Step</a></li>
+    <li><a href="#cost">Cost Function and Gradient Descent</a></li>
+    <li><a href="#lms-real">Real-Valued LMS</a></li>
+    <li><a href="#lms-complex">Complex-Valued LMS: Complete 7-Step Derivation</a></li>
+    <li><a href="#newton">Newton's Method</a></li>
+    <li><a href="#ls">Least Squares: Why LS Equals Newton</a></li>
+    <li><a href="#ls-vs-lms">LS vs LMS: Disambiguation</a></li>
+    <li><a href="#gmp">GMP in Practice: Does Anyone Use LMS?</a></li>
+    <li><a href="#code">Mapping the Theory to MATLAB Code</a></li>
+    <li><a href="#tips">Practical Considerations</a></li>
+    <li><a href="#cheatsheet">Quick Reference, Debugging, and Mnemonics</a></li>
+  </ol>
+</aside>
+
+<!-- ============== MAIN CONTENT ============== -->
+<main>
+
+<header class="title">
+  <h1>DPD Complex LMS / Newton / LS Tutorial</h1>
+  <p class="sub">
+    A step-by-step guide: derivatives &rarr; gradient descent &rarr; LMS &rarr; Newton &rarr; LS,
+    with practical guidance for choosing among them in GMP-based DPD.
+  </p>
+</header>
+
+<!-- ===================================================================== -->
+<section id="intro">
+  <h2>1. Introduction: What You Will Learn</h2>
+
+  <p>This tutorial connects three things into a single learning path:</p>
+
+  <ol>
+    <li><strong>Math foundations</strong>: what derivatives, partial derivatives, and gradient descent are (written for readers who are not strong in calculus).</li>
+    <li><strong>Three algorithms</strong>: what LMS, Newton, and LS are, how they differ, and when to use each.</li>
+    <li><strong>Implementation mapping</strong>: how the theory maps to a typical MATLAB DPD implementation, and why the design choices are correct.</li>
+  </ol>
+
+  <div class="box tip">
+    <span class="label">Why learn the three algorithms together</span>
+    All three minimize the same thing (the sum of squared errors); they simply
+    <strong>descend the same hill at different speeds and costs</strong>. Confusing them is
+    natural &mdash; the names (LMS, LS) look alike and the optimization target is identical;
+    the differences are hidden in implementation detail.
+  </div>
+
+  <h3>Pre-reading self-check</h3>
+  <ul>
+    <li>The word &ldquo;gradient&rdquo; makes you nervous? &rarr; Section 3 starts from zero.</li>
+    <li>Not sure why $\phi^*$ has a star? &rarr; Section 6 gives a complete 7-step derivation.</li>
+    <li>Unsure whether to choose LS or LMS? &rarr; Section 9 has a full comparison table.</li>
+    <li>Want to skip when you see $(\Phi^\mathsf{H}\Phi)^{-1}\Phi^\mathsf{H} e$? &rarr; Section 8 makes it clear.</li>
+  </ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="direct-dpd">
+  <h2>2. Direct DPD Architecture and Error Direction</h2>
+
+  <h3>2.1 Signal flow</h3>
+  <div class="ascii"> x ---&gt; [ DPD (c) ] ---&gt; z ---&gt; [ PA ] ---&gt; y
+ |                                       |
+ +---------- e = x - y &lt;-----------------+
+                |
+                v
+        update coefficient c</div>
+
+  <ul>
+    <li><strong>x</strong>: original input signal (the reference).</li>
+    <li><strong>z</strong>: pre-distorted signal produced by the DPD (the signal sent into the PA).</li>
+    <li><strong>y</strong>: PA output (contains distortion).</li>
+    <li><strong>Goal</strong>: drive $y \approx x$, i.e., linearize the PA.</li>
+  </ul>
+
+  <p><strong>Core idea of direct learning</strong>: use the error between PA output $y$ and target $x$ to iteratively update the DPD coefficients $c$.</p>
+
+  <h3>2.2 Error direction: $x-y$ or $y-x$?</h3>
+
+  <div class="box good">
+    <span class="label">Conclusion</span>
+    <strong>$e = x - y$</strong> (reference $-$ PA output, or desired $-$ actual).
+  </div>
+
+  <h4>Why</h4>
+  <p>The cost function is $J = |x-y|^2$. Applying gradient descent:</p>
+  <div class="eqn">
+    $$c_{new} = c - \mu \cdot \frac{\partial J}{\partial c} = c + \mu \cdot (x - y) \cdot \frac{\partial y}{\partial c}$$
+  </div>
+
+  <div class="box tip">
+    <span class="label">How does the minus sign become a plus sign?</span>
+    The key is <strong>the chain rule combined with two minus signs cancelling</strong>.
+    The six-step derivation below makes this explicit.
+  </div>
+
+  <h5>Step 1: Identify the dependency chain</h5>
+
+  <div class="ascii">   c changes  -&gt;  DPD changes  -&gt;  y changes  -&gt;  J changes
+   ------------------------------------------------------
+   x is the reference; it does not depend on c (constant).</div>
+
+  <ul>
+    <li><strong>J depends on y</strong> (since $J = |x-y|^2$).</li>
+    <li><strong>y depends on c</strong> (the DPD uses $c$ to produce $z$, which passes through the PA to produce $y$).</li>
+    <li><strong>x does not depend on c</strong>.</li>
+  </ul>
+
+  <h5>Step 2: Apply the chain rule to $\partial J/\partial c$</h5>
+
+  <p>The chain rule is the rule for layered (composed) differentiation:</p>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial c} = \underbrace{\frac{\partial J}{\partial y}}_{\text{J w.r.t. y}} \cdot \underbrace{\frac{\partial y}{\partial c}}_{\text{y w.r.t. c}}$$
+  </div>
+
+  <h5>Step 3: Compute $\partial J/\partial y$ (the critical minus sign appears)</h5>
+
+  <p>Consider the real-valued case first: $J = (x-y)^2$.</p>
+
+  <p>Let $u = x-y$, so that $J = u^2$:</p>
+  <ul>
+    <li>$\dfrac{dJ}{du} = 2u = 2(x-y)$</li>
+    <li>$\dfrac{du}{dy} = -1$ &larr; <strong>x is constant (vanishes); the derivative of $-y$ is $-1$</strong>.</li>
+  </ul>
+
+  <p>Combine:</p>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial y} = 2(x-y) \cdot (-1) = \boxed{-2(x-y)}$$
+  </div>
+
+  <div class="box warn">
+    <span class="label">This $-1$ is what makes the minus sign become a plus sign later.</span>
+  </div>
+
+  <h5>Step 4: Assemble the chain-rule result</h5>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial c} = -2(x-y) \cdot \frac{\partial y}{\partial c}$$
+  </div>
+
+  <h5>Step 5: Apply gradient descent (the two minus signs cancel)</h5>
+
+  <div class="eqn">
+    $$c_{new} = c - \mu \cdot \frac{\partial J}{\partial c} = c - \mu \cdot \left[-2(x-y) \cdot \frac{\partial y}{\partial c}\right]$$
+  </div>
+
+  <div class="ascii"> c  -  mu  x  [ -2(x-y)  x  dy/dc ]
+        ^         ^
+   gradient-     minus sign from
+   descent       dJ/dy
+   minus sign
+        +-- two minus signs multiplied = plus --+</div>
+
+  <div class="eqn">
+    $$c_{new} = c + 2\mu \cdot (x-y) \cdot \frac{\partial y}{\partial c}$$
+  </div>
+
+  <p>Absorb the constant $2$ into $\mu$:</p>
+
+  <div class="eqn">
+    $$\boxed{c_{new} = c + \mu \cdot (x-y) \cdot \frac{\partial y}{\partial c}}$$
+  </div>
+
+  <h5>Step 6: Why the final form is $c + \mu \cdot e \cdot \phi$</h5>
+
+  <p>If the DPD+PA chain is linearized as $y \approx c \cdot \phi$, then:</p>
+
+  <div class="eqn">
+    $$\frac{\partial y}{\partial c} = \phi$$
+  </div>
+
+  <p>Substituting back:</p>
+
+  <div class="eqn">
+    $$c_{new} = c + \mu \cdot \underbrace{(x-y)}_{e} \cdot \underbrace{\phi}_{\partial y/\partial c} = c + \mu \cdot e \cdot \phi$$
+  </div>
+
+  <h5>Physical meaning of the two minus signs</h5>
+
+  <table>
+    <tr><th>Source of minus sign</th><th>Physical meaning</th></tr>
+    <tr>
+      <td>Gradient-descent $-\mu$</td>
+      <td>&ldquo;Walk <strong>downhill</strong>&rdquo; naturally requires a minus (toward lower values).</td>
+    </tr>
+    <tr>
+      <td>The $-2(x-y)$ in $\partial J/\partial y$</td>
+      <td>&ldquo;<strong>y larger $\Rightarrow$ $(x-y)$ smaller</strong>&rdquo;, hence the minus when differentiating.</td>
+    </tr>
+  </table>
+
+  <p>Two minus signs multiplied give a plus sign, meaning:</p>
+
+  <div class="box good">
+    <span class="label">Physical intuition</span>
+    Combining &ldquo;<strong>descend the hill</strong>&rdquo; with &ldquo;<strong>increasing y reduces J</strong>&rdquo; yields
+    &ldquo;<strong>if y should grow, then let c grow</strong>&rdquo; &mdash; a positive update.
+    That is why the final formula uses a <strong>plus sign</strong>.
+  </div>
+
+  <h5>Why this relationship matters</h5>
+
+  <ul>
+    <li><strong>$e$ must be $x - y$</strong> (desired $-$ actual). Reversing the sign causes divergence.</li>
+    <li>The formula reads $c + \mu \cdot e \cdot \phi$ (<strong>plus</strong>, not minus), because the two minus signs already cancelled.</li>
+    <li>If your implementation shows a <strong>minus</strong>, either $e$ is reversed or the $-1$ from $\partial J/\partial y$ was not absorbed.</li>
+  </ul>
+
+  <p>When the update is written as <code>c = c + mu * e * phi</code>, <strong>$e$ must be desired $-$ actual $= x - y$</strong>.</p>
+
+  <h4>Numerical intuition</h4>
+  <p>Suppose the PA compresses: input 1.0 produces output 0.8.</p>
+  <table>
+    <tr><th>Variable</th><th>Value</th></tr>
+    <tr><td>x</td><td>1.0</td></tr>
+    <tr><td>y</td><td>0.8</td></tr>
+    <tr><td>e = x &minus; y</td><td>+0.2</td></tr>
+  </table>
+  <p>With $\mu = 0.1$:</p>
+  <pre><code>c_new = c + 0.1 x 0.2 = c + 0.02</code></pre>
+  <p>&rarr; coefficient increases &rarr; DPD output increases &rarr; y rises toward 1.0. &#10003;</p>
+
+  <div class="box bad">
+    <span class="label">What if you reverse the sign</span>
+    With $e = y - x = -0.2$: <code>c_new = c + 0.1 x (-0.2) = c - 0.02</code>.
+    The coefficient shrinks, $y$ drops further, and the update <strong>diverges</strong>.
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="math-basics">
+  <h2>3. Math Foundations: Derivatives Step by Step</h2>
+
+  <p>If you are already fluent in calculus, skip to Section 4. Otherwise this section gives you just enough.</p>
+
+  <h3>3.1 Intuition for the first derivative</h3>
+
+  <p>Given $f(x) = x^2$, its derivative is $\dfrac{df}{dx} = 2x$.</p>
+
+  <p><strong>Meaning</strong>: how much $f$ changes when $x$ changes by a small amount.</p>
+
+  <ul>
+    <li>At $x = 3$: $df/dx = 6$, so a change $\Delta x = 0.01$ produces $\Delta f \approx 0.06$.</li>
+    <li>At $x = 0$: $df/dx = 0$, so we are at the bottom; moving slightly in either direction barely changes $f$.</li>
+  </ul>
+
+  <h3>3.2 Three rules are enough</h3>
+
+  <table>
+    <tr><th>Rule</th><th>Example</th></tr>
+    <tr><td>The derivative of a constant is 0.</td><td>$\dfrac{d(5)}{dx} = 0$</td></tr>
+    <tr><td>The derivative of $x^n$ is $n \cdot x^{n-1}$.</td><td>$\dfrac{d(x^2)}{dx} = 2x$</td></tr>
+    <tr><td>Addition differentiates term by term.</td><td>$\dfrac{d(x^2 + 3x)}{dx} = 2x + 3$</td></tr>
+  </table>
+
+  <h3>3.3 Partial derivatives</h3>
+
+  <p>For a function of two variables $J(a, b)$, the partial derivative $\partial J/\partial a$
+     <strong>treats $b$ as a constant</strong> and differentiates with respect to $a$ only.</p>
+
+  <pre><code>J = a^2 + 3ab + b^2
+
+dJ/da = 2a + 3b    (b is treated as constant; d(3ab)/da = 3b)
+dJ/db = 3a + 2b    (a is treated as constant)</code></pre>
+
+  <div class="box tip">
+    <span class="label">Why partial derivatives?</span>
+    A complex number $c = a + jb$ cannot be differentiated directly (in complex
+    analysis this is called &ldquo;non-holomorphic&rdquo;). The workaround is to
+    split $c$ into two real variables $a, b$ and apply real-valued calculus to each.
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="cost">
+  <h2>4. Cost Function and Gradient Descent</h2>
+
+  <h3>4.1 Why minimize J? (Why does c descend?)</h3>
+
+  <p>Before diving into gradient descent, address the most fundamental question: <strong>why does $c$ &ldquo;descend&rdquo; at all?</strong></p>
+
+  <div class="box warn">
+    <span class="label">A common misconception</span>
+    <strong>$c$ itself does not &ldquo;want&rdquo; to descend. We want $J$ to become smaller, so we actively adjust $c$ to make that happen.</strong>
+    &ldquo;Descent&rdquo; is a metaphor; it can mislead readers into thinking $c$ has its own intent.
+  </div>
+
+  <h4>J is our hand-crafted &ldquo;DPD scorecard&rdquo;</h4>
+
+  <p>$J$ is a score we <strong>designed</strong>:</p>
+
+  <div class="eqn">
+    $$J = |x - y|^2 = (\text{error})^2$$
+  </div>
+
+  <p>Defined deliberately so that:</p>
+  <ul>
+    <li><strong>Small $J$</strong> = small error = good DPD.</li>
+    <li><strong>Large $J$</strong> = large error = bad DPD.</li>
+  </ul>
+
+  <p>$J$ is not a physical quantity &mdash; it is <strong>a scoring metric we invented</strong>. If we had instead defined $J = -|x-y|^2$, &ldquo;descent&rdquo; would become &ldquo;ascent&rdquo;. The polarity of $J$ is a human choice.</p>
+
+  <h4>The real goal: PA linearization</h4>
+
+  <p>We want $y \approx x$ (a linear PA), i.e., we want <strong>error $\to 0$</strong>.</p>
+
+  <p>Since $J = (\text{error})^2$, this gives:</p>
+
+  <pre><code>error -&gt; 0      is equivalent to      J -&gt; minimum</code></pre>
+
+  <p><strong>&ldquo;Find the best DPD&rdquo; = &ldquo;Find the $c$ that minimizes $J$&rdquo;</strong>.</p>
+
+  <h4>&ldquo;c descends&rdquo; actually means &ldquo;we are moving c&rdquo;</h4>
+
+  <div class="ascii">High J (large error)            Low J (small error)
+        o
+       / \                      o   &lt;-- bottom = best c
+      /   \   &lt;-- bad DPD          /  good DPD
+     /     \                    --/---
+    /_______\
+        ^
+   c is here (bad)         c should move here (good)</div>
+
+  <p>The real meaning of &ldquo;c descends&rdquo; is:</p>
+
+  <div class="box good">
+    <span class="label">Correct interpretation</span>
+    <strong>&ldquo;We adjust $c$ so it lands in a region where $J$ is smaller.&rdquo;</strong>
+    $c$ does not move by itself; the <strong>algorithm we designed</strong> drives it.
+  </div>
+
+  <h4>The radio-tuning analogy</h4>
+
+  <table>
+    <tr><th>Tuning a radio</th><th>Training a DPD</th></tr>
+    <tr><td>You <strong>turn</strong> the knob (move $c$).</td><td>The <strong>algorithm</strong> moves $c$.</td></tr>
+    <tr><td>You <strong>listen</strong> for sound quality.</td><td>We <strong>measure</strong> $|x-y|$.</td></tr>
+    <tr><td>You <strong>want</strong> the clearest sound.</td><td>We <strong>want</strong> the smallest $J$.</td></tr>
+    <tr><td>You turn toward &ldquo;sounds better&rdquo;.</td><td>The algorithm moves toward &ldquo;smaller $J$&rdquo;.</td></tr>
+  </table>
+
+  <p>The knob has no preference of its own; <strong>your ears decide which way to turn</strong>. Likewise $c$ has no preference; <strong>the cost $J$ we defined dictates the direction</strong>.</p>
+
+  <h4>Complete logical chain</h4>
+
+  <pre><code>(1) We want: a good DPD (y ~= x)
+              |
+              v
+(2) We design: J = (x-y)^2, so that &quot;good&quot; corresponds to &quot;small J&quot;
+              |
+              v
+(3) We choose: gradient descent, which tells us how to adjust c
+              |
+              v
+(4) We apply: c_new = c - mu * dJ/dc
+              |
+              v
+(5) Result: c gradually moves to the position where J is smallest = best DPD coefficients</code></pre>
+
+  <p>&ldquo;c descends&rdquo; is the <strong>mechanical consequence</strong> of steps (3)&ndash;(5), reflecting <strong>the goal set in steps (1)&ndash;(2)</strong>. $c$ has no conscious intent.</p>
+
+  <div class="box tip">
+    <span class="label">In one sentence</span>
+    <strong>$J$ is a score we invented; the equivalence &ldquo;small error = small $J$&rdquo; is our definition; &ldquo;descent&rdquo; is the action we perform on $c$ via gradient descent. $c$ is, from start to finish, a passive parameter.</strong>
+  </div>
+
+  <h3>4.2 Why squared error as the cost</h3>
+
+  <p>The error is $e = d - c\phi$. We want $|e|$ small. But $e$ is complex; how do we define &ldquo;small&rdquo;?</p>
+
+  <div class="eqn">
+    $$J = |e|^2 = e \cdot e^*$$
+  </div>
+
+  <p>Three reasons:</p>
+  <ol>
+    <li><strong>Non-negative</strong>: the squared magnitude is always $\geq 0$, so values can be ordered.</li>
+    <li><strong>Heavier penalty on large errors</strong>: doubling the error quadruples the cost (not just doubles).</li>
+    <li><strong>Easy to differentiate</strong>: the derivative of a squared function is linear.</li>
+  </ol>
+
+  <h3>4.3 Gradient descent: the hill-descent analogy</h3>
+
+  <p>Imagine $J$ as a hill and $c$ as your position:</p>
+
+  <div class="ascii">        J(c)
+         /\
+        /  \
+       /    \
+      / &lt;-you\
+     /________\____ c
+              ^ valley bottom (the target)</div>
+
+  <ul>
+    <li><strong>The gradient $\partial J / \partial c$</strong> tells you &ldquo;the direction in which $J$ increases&rdquo;.</li>
+    <li>To descend, walk in the <strong>opposite direction</strong>:</li>
+  </ul>
+
+  <div class="eqn">
+    $$c_{new} = c - \mu \cdot \frac{\partial J}{\partial c}$$
+  </div>
+
+  <ul>
+    <li>$\mu$ (mu) is the <strong>step size</strong>.</li>
+    <li>Too large &rarr; overshoots the bottom, possibly bounces to the opposite slope (oscillation / divergence).</li>
+    <li>Too small &rarr; very slow, many steps required.</li>
+  </ul>
+
+  <h3>4.4 Why gradient descent has this form (complete derivation)</h3>
+
+  <p>Section 4.3 used the hill analogy informally. This section derives, from first principles, why every symbol in $c_{new} = c - \mu \cdot \partial J/\partial c$ takes its form.</p>
+
+  <h4>Core idea 1: the gradient points uphill</h4>
+
+  <p>$\partial J / \partial c$ is the slope. It tells you:</p>
+
+  <div class="ascii">If slope &gt; 0  -&gt;  c increases right -&gt; J increases (going uphill here)
+If slope &lt; 0  -&gt;  c increases right -&gt; J decreases (going downhill here)</div>
+
+  <p>In other words, <strong>the gradient always points in the direction of increasing $J$</strong> (in mathematics this is called steepest ascent).</p>
+
+  <h4>Core idea 2: to descend, walk in the opposite direction</h4>
+
+  <p>Since the gradient points uphill, negating it points <strong>downhill</strong>:</p>
+
+  <div class="eqn">
+    $$\text{downhill direction} = -\frac{\partial J}{\partial c}$$
+  </div>
+
+  <p>The update is therefore:</p>
+
+  <div class="eqn">
+    $$c_{new} = c + \underbrace{(\text{downhill direction})}_{-\partial J/\partial c} \times \underbrace{(\text{step size})}_{\mu} = c - \mu \cdot \frac{\partial J}{\partial c}$$
+  </div>
+
+  <h4>1D verification (both directions handled by one formula)</h4>
+
+  <p>Let $J(c) = (c-5)^2$ with minimum at $c=5$.</p>
+
+  <h5>Case A: start at $c=8$ (right of 5)</h5>
+  <ul>
+    <li>Slope $\partial J/\partial c = 2(c-5) = 2(8-5) = \mathbf{+6}$ (<strong>positive</strong>, pointing uphill to the right).</li>
+    <li>$c_{new} = 8 - \mu \cdot 6$; with $\mu=0.5$ we get $c_{new} = 5$. &#10003; <strong>moves left</strong>.</li>
+  </ul>
+
+  <h5>Case B: start at $c=2$ (left of 5)</h5>
+  <ul>
+    <li>Slope $= 2(2-5) = \mathbf{-6}$ (<strong>negative</strong>, pointing uphill to the left).</li>
+    <li>$c_{new} = 2 - \mu \cdot (-6) = 2 + 3$; with $\mu=0.5$ we get $c_{new} = 5$. &#10003; <strong>moves right</strong>.</li>
+  </ul>
+
+  <div class="ascii">       J
+        |
+     o  |  o        &lt;-- Case A start (right)
+      \ | /
+       \|/
+        v  target
+   -----o-----&gt; c
+        5
+   o          o     &lt;-- Case B start (left)
+       ^moves right ^moves left
+       (- x neg = +) (- x pos = -)</div>
+
+  <p><strong>The single formula $c - \mu \cdot \partial J/\partial c$ handles both cases automatically</strong> &mdash; that is the power of the minus sign.</p>
+
+  <h4>Why scale the step by the gradient magnitude</h4>
+
+  <p>Intuition: <strong>large steps where the slope is steep, small steps where it is flat</strong>.</p>
+
+  <table>
+    <tr><th>Location</th><th>Slope magnitude</th><th>Step length</th></tr>
+    <tr><td>Steep (far from valley)</td><td>Large</td><td>Long (still far to go)</td></tr>
+    <tr><td>Flat (near valley)</td><td>Small</td><td>Short (almost there)</td></tr>
+  </table>
+
+  <p>On a quadratic bowl, the gradient magnitude is <strong>proportional</strong> to the distance to the minimum.</p>
+
+  <h4>Mathematical guarantee: why this direction is optimal</h4>
+
+  <p>From the Taylor expansion (linear term only):</p>
+
+  <div class="eqn">
+    $$J(c + \Delta c) \approx J(c) + \frac{\partial J}{\partial c} \cdot \Delta c$$
+  </div>
+
+  <p>To decrease $J$, we need $\dfrac{\partial J}{\partial c} \cdot \Delta c &lt; 0$.</p>
+
+  <p>The most effective choice is to take $\Delta c$ along the negative gradient:</p>
+
+  <div class="eqn">
+    $$\Delta c = -\mu \cdot \frac{\partial J}{\partial c}$$
+  </div>
+
+  <p>Substituting back:</p>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial c} \cdot \Delta c = -\mu \cdot \left(\frac{\partial J}{\partial c}\right)^2 \leq 0 \quad \checkmark$$
+  </div>
+
+  <p><strong>Always $\leq 0$; $J$ is guaranteed to decrease</strong> (as long as we are not already at the minimum where the gradient vanishes).</p>
+
+  <p>Moreover, this is the direction in which $J$ decreases the fastest &mdash; hence the name <strong>steepest descent</strong>.</p>
+
+  <h4>The role of $\mu$, more deeply</h4>
+
+  <table>
+    <tr><th>$\mu$</th><th>Behaviour</th><th>Analogy</th></tr>
+    <tr><td>Too small</td><td>Very slow progress</td><td>Tiny steps on stairs</td></tr>
+    <tr><td>Just right</td><td>Smooth convergence</td><td>Normal walking pace</td></tr>
+    <tr><td>Too large</td><td>Overshoots the valley, bounces to the opposite slope</td><td>Jumps past the target</td></tr>
+    <tr><td>Far too large</td><td>Oscillations grow unbounded, diverges</td><td>Out of control</td></tr>
+  </table>
+
+  <p>$\mu$ controls how far you trust the linear approximation. The Taylor expansion is only accurate for <strong>small</strong> displacements, so steps cannot be arbitrarily large.</p>
+
+  <div class="box good">
+    <span class="label">In one sentence</span>
+    <strong>The gradient points uphill; negating it points downhill; multiplying by $\mu$ controls the step length.</strong>
+    The formula $c - \mu \cdot \partial J/\partial c$ is the mathematical translation of &ldquo;take a small step along the steepest descent direction&rdquo;.
+  </div>
+
+  <h3>4.5 What is the regressor $\phi$?</h3>
+
+  <p>The symbol $\phi$ has appeared in the formulas above without explanation. Clarifying it here makes LMS, LS, and GMP much easier to grasp.</p>
+
+  <h4>Origin of the name</h4>
+
+  <p>&ldquo;Regressor&rdquo; comes from <strong>regression</strong> in statistics. The idea is simple:</p>
+
+  <div class="box tip">
+    <span class="label">One-sentence definition</span>
+    <strong>If you want to construct a desired output by combining a set of known quantities, those known quantities are called regressors.</strong>
+    In other contexts they are also called features, basis functions, or independent variables.
+  </div>
+
+  <p>In DPD / GMP, the regressor is a <strong>pre-defined, nonlinear building block used to construct the DPD output</strong>.</p>
+
+  <h4>The cooking analogy</h4>
+
+  <p>You want to bake something &ldquo;that tastes like $x$&rdquo;. Your kitchen has several ingredients (regressors):</p>
+
+  <table>
+    <tr><th>Ingredient</th><th>Regressor</th><th>Physical role</th></tr>
+    <tr><td>Flour</td><td>$\phi_1(n) = x(n)$</td><td>Linear term (the basic signal)</td></tr>
+    <tr><td>Sugar</td><td>$\phi_2(n) = x(n) \cdot |x(n)|^2$</td><td>Third-order nonlinearity (AM-AM compression)</td></tr>
+    <tr><td>Egg</td><td>$\phi_3(n) = x(n) \cdot |x(n)|^4$</td><td>Fifth-order nonlinearity (deeper compression)</td></tr>
+    <tr><td>Yesterday's flour</td><td>$\phi_4(n) = x(n-1)$</td><td>Memory effect (short-term)</td></tr>
+    <tr><td>Last week's sugar</td><td>$\phi_5(n) = x(n-8) \cdot |x(n-8)|^2$</td><td>Memory combined with nonlinearity</td></tr>
+    <tr><td>...</td><td>...</td><td>...</td></tr>
+  </table>
+
+  <p>The proportions you want are the coefficients $c$:</p>
+
+  <div class="eqn">
+    $$z(n) = c_1 \phi_1(n) + c_2 \phi_2(n) + c_3 \phi_3(n) + \dots = \sum_{k=1}^{K} c_k \phi_k(n)$$
+  </div>
+
+  <p><strong>Each $\phi$ is a pre-defined &ldquo;distortion mode&rdquo;; each $c$ tells you how much of that mode to mix in.</strong></p>
+
+  <h4>Single time index vs. batch</h4>
+
+  <p>At time $n$, the regressors form a vector:</p>
+
+  <div class="eqn">
+    $$\phi(n) = [\phi_1(n), \phi_2(n), \dots, \phi_K(n)]^\mathsf{T}$$
+  </div>
+
+  <p>Stacking all $N$ samples gives the <strong>regressor matrix</strong> (also called the design matrix):</p>
+
+  <div class="eqn">
+    $$\Phi = \begin{bmatrix} \phi(1)^\mathsf{T} \\ \phi(2)^\mathsf{T} \\ \vdots \\ \phi(N)^\mathsf{T} \end{bmatrix}_{N \times K}$$
+  </div>
+
+  <ul>
+    <li>Each <strong>row</strong> corresponds to one time sample.</li>
+    <li>Each <strong>column</strong> corresponds to one regressor evaluated at $N$ time samples.</li>
+  </ul>
+
+  <div class="box tip">
+    <span class="label">LMS uses $\phi(n)$; LS uses $\Phi$</span>
+    <ul style="margin: 6px 0;">
+      <li><strong>LMS</strong>: looks at one sample's $\phi(n)$ (a vector) at a time.</li>
+      <li><strong>LS</strong>: processes the entire $\Phi$ (the full matrix) in one shot.</li>
+    </ul>
+    That is why the LMS formula contains $\phi^*$ while the LS formula contains $\Phi^\mathsf{H}$ &mdash; same quantity, single-sample vs. batch form.
+  </div>
+
+  <h4>Three important properties</h4>
+
+  <table>
+    <tr><th>Property</th><th>Explanation</th></tr>
+    <tr>
+      <td>(1) <strong>Pre-defined</strong></td>
+      <td>Once you select a model (GMP, MP, Volterra, B-spline), the form of $\phi$ is fixed. Changing models means redesigning the regressors.</td>
+    </tr>
+    <tr>
+      <td>(2) <strong>Depends only on x</strong></td>
+      <td>$\phi$ is a function of $x$ alone; it is independent of the unknown $c$. So $\Phi$ can be computed once and stored before any optimization.</td>
+    </tr>
+    <tr>
+      <td>(3) <strong>Different $\phi$'s capture different physics</strong></td>
+      <td>Linear terms capture the baseband signal; $|x|^2$ terms capture third-order distortion; $x(n-1)$ captures short-term circuit memory; $x(n-128)$ captures bias-network or thermal memory.</td>
+    </tr>
+  </table>
+
+  <h4>Regressor designs of common models</h4>
+
+  <table>
+    <tr><th>Model</th><th>Regressor form</th><th>Typical use</th></tr>
+    <tr>
+      <td><strong>MP</strong> (Memory Polynomial)</td>
+      <td>$x(n-m) \cdot |x(n-m)|^{2k}$</td>
+      <td>Narrowband PAs with shallow memory</td>
+    </tr>
+    <tr>
+      <td><strong>GMP</strong> (Generalized MP)</td>
+      <td>$x(n-m_1) \cdot |x(n-m_2)|^{2k}$, with $m_1 \neq m_2$</td>
+      <td>Wideband PAs with cross-memory interactions</td>
+    </tr>
+    <tr>
+      <td><strong>B-spline GMP</strong></td>
+      <td>$B_k(|x(n-m_2)|) \cdot x(n-m_1)$, where $B_k$ is a B-spline basis</td>
+      <td>Smoother LUTs and more stable training</td>
+    </tr>
+    <tr>
+      <td><strong>Volterra</strong></td>
+      <td>All multilinear products of $x$ and its delays</td>
+      <td>Theoretically complete but computationally prohibitive</td>
+    </tr>
+  </table>
+
+  <h4>How many regressors does a typical implementation have?</h4>
+
+  <p>A typical B-spline GMP DPD with dense plus sparse memory:</p>
+
+  <pre><code>15 terms  (self/cross taps, dense plus sparse memory)
+x 19 B-spline basis (K = nSeg + deg = 16 + 3)
+-----------------------------------------------
+~= 285 regressors</code></pre>
+
+  <p>The LS solve adjusts these <strong>285 coefficients simultaneously</strong> to best compensate the PA distortion. $\Phi^\mathsf{H}\Phi$ is then a $285 \times 285$ matrix, and $(\Phi^\mathsf{H}\Phi) \backslash (\Phi^\mathsf{H} e)$ solves 285 linear equations to find the optimal coefficients.</p>
+
+  <div class="box good">
+    <span class="label">In one sentence</span>
+    $\phi$ = pre-designed &ldquo;distortion-mode building blocks&rdquo;; $c$ = how much of each block to use.
+    LMS, LS, and Newton are all solving the same problem: <strong>find the optimal mixture</strong>.
+  </div>
+
+  <h4>Indirect vs. Direct: how regressors differ</h4>
+
+  <p>After reading Section 12.4 about indirect vs. direct learning, a natural question is: &ldquo;Are the $\phi$'s the same in both architectures?&rdquo; The answer has <strong>three layers</strong>.</p>
+
+  <h5>Layer 1: model structure</h5>
+
+  <div class="box good">
+    <span class="label">Identical</span>
+    Once you select a GMP terms layout (which delays, which nonlinearity orders), it is fixed:
+    <pre style="margin: 8px 0; background: rgba(255,255,255,0.5);"><code>terms = [
+  phi_k = (.) * |(.)|^(2k)  for k = 0, 1, 2
+  delay m1 in {0, 1, 2, 3, 4}
+  delay m2 in {0, 1, 2, 3, 4, 8, 16, ...}
+  ...
+]</code></pre>
+    This &ldquo;design blueprint&rdquo; is <strong>shared between indirect and direct</strong>; it does not depend on which signal feeds it.
+  </div>
+
+  <h5>Layer 2: regressor values</h5>
+
+  <div class="box bad">
+    <span class="label">Different</span>
+    Feeding $x$ or $y$ into the same blueprint produces different numerical values.
+  </div>
+
+  <table>
+    <tr><th></th><th>Input</th><th>Result</th></tr>
+    <tr>
+      <td><strong>Indirect</strong></td>
+      <td>$\phi(n) = [y(n), y(n)|y(n)|^2, y(n-1), \dots]^\mathsf{T}$</td>
+      <td>Values computed from $y$</td>
+    </tr>
+    <tr>
+      <td><strong>Direct</strong></td>
+      <td>$\phi(n) = [x(n), x(n)|x(n)|^2, x(n-1), \dots]^\mathsf{T}$</td>
+      <td>Values computed from $x$</td>
+    </tr>
+  </table>
+
+  <p>Same blueprint, but the <strong>raw material differs</strong>:</p>
+  <ul>
+    <li>Indirect uses the PA output $y$.</li>
+    <li>Direct uses the clean reference $x$.</li>
+  </ul>
+
+  <h5>Layer 3: the optimal coefficients</h5>
+
+  <div class="box bad">
+    <span class="label">Different</span>
+    Because the regressor values differ, the LS-optimal $c$ differs too.
+  </div>
+
+  <div class="eqn">
+    $$c_{indirect}^{opt} = (\Phi(y)^\mathsf{H}\Phi(y))^{-1}\Phi(y)^\mathsf{H} x$$
+  </div>
+  <div class="eqn">
+    $$c_{direct}^{opt} = \text{the } c \text{ to which ILC converges, minimizing } \|x - \mathrm{PA}(\Phi(x) \cdot c)\|^2$$
+  </div>
+
+  <p>The two optimal coefficient vectors are <strong>numerically different</strong> &mdash; this is the fundamental reason indirect learning has a residual bias (post-inverse $\neq$ pre-inverse).</p>
+
+  <h5>The three layers in one picture</h5>
+
+  <div class="ascii">       Shared blueprint (Model = GMP, terms, K, delays)
+       ====================================================
+              |              |
+              v              v
+      +--------------+  +--------------+
+      | Feed in y    |  | Feed in x    |
+      |  -&gt; Phi(y)   |  |  -&gt; Phi(x)   |
+      +------+-------+  +------+-------+
+             |                 |
+             v                 v
+       LS solve c_indirect   LS solve dc
+             |                 |
+             v                 v
+       Post-inverse bias    Newton step,
+       (hits a ceiling)     iteratively removable</div>
+
+  <h5>Key insight: coefficient slot meaning is preserved</h5>
+
+  <p>Although $c_{indirect}^{opt} \neq c_{direct}^{opt}$ numerically, <strong>each slot in the coefficient vector has the same physical meaning in both architectures</strong>:</p>
+
+  <pre><code>c[17]  =  &quot;weight of (x . |x|^2) at delay m = 2&quot;
+            ^
+   The physical meaning of this slot is identical
+   for both indirect and direct.</code></pre>
+
+  <table>
+    <tr><th></th><th>Slot 1</th><th>Slot 17</th><th>...</th><th>Slot 285</th></tr>
+    <tr><td>Indirect $c_1$</td><td>0.92</td><td>-0.05</td><td>...</td><td>0.001</td></tr>
+    <tr><td>Direct converged $c$</td><td>0.95</td><td>-0.04</td><td>...</td><td>0.002</td></tr>
+  </table>
+
+  <div class="box tip">
+    <span class="label">Why slot-meaning consistency matters</span>
+    The two-stage strategy in Section 12.6 takes $c_{indirect}$ as the initial value for direct ILC.
+    Because each slot has the same meaning, $c_{indirect}$ is <strong>a meaningful starting point</strong> for direct learning;
+    ILC only needs to fine-tune from $c_{indirect}$ toward $c_{direct}^{opt}$.
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="lms-real">
+  <h2>5. Real-Valued LMS</h2>
+
+  <p><strong>LMS = Least Mean Square</strong>. Operational interpretation: &ldquo;use the gradient computed from a single sample as the overall descent direction&rdquo;.</p>
+
+  <h3>5.1 Formula</h3>
+
+  <p>In the real-valued case:</p>
+
+  <div class="eqn">
+    $$c_{new} = c + \mu \cdot e \cdot \phi$$
+  </div>
+
+  <p>For each new sample $(\phi, d)$, compute $e = d - c\phi$ and immediately update $c$.</p>
+
+  <h3>5.2 Why this is the formula</h3>
+
+  <p>The single-sample cost is $J = (d - c\phi)^2$. Differentiate with respect to $c$ using the three rules plus the chain rule:</p>
+
+  <pre><code>J = (d - c*phi)^2
+  Let u = d - c*phi, so J = u^2
+  dJ/du = 2u
+  du/dc = -phi      (d is constant; d(c*phi)/dc = phi)
+  dJ/dc = dJ/du x du/dc = 2u x (-phi) = -2(d - c*phi)*phi = -2*e*phi</code></pre>
+
+  <p>Apply gradient descent (move opposite the gradient):</p>
+
+  <pre><code>c_new = c - mu x dJ/dc = c - mu x (-2*e*phi) = c + 2*mu*e*phi</code></pre>
+
+  <p>Absorb the constant $2$ into $\mu$:</p>
+
+  <div class="eqn">
+    $$\boxed{c_{new} = c + \mu \cdot e \cdot \phi}$$
+  </div>
+
+  <div class="box tip">
+    <span class="label">In one sentence</span>
+    LMS is <strong>single-sample gradient descent</strong>. Cheap and fast per sample, but it needs many samples to converge.
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="lms-complex">
+  <h2>6. Complex-Valued LMS: Complete 7-Step Derivation</h2>
+
+  <p>The real-valued update is simple: $c \leftarrow c + \mu \cdot e \cdot \phi$. In the complex-valued case, <strong>$\phi$ must be conjugated</strong>:</p>
+
+  <div class="eqn">
+    $$\boxed{c_{new} = c + \mu \cdot e \cdot \phi^*}$$
+  </div>
+
+  <p>Why $\phi^*$? It is not a convention; it is a <strong>mathematical conclusion</strong>. The seven steps below derive it fully.</p>
+
+  <h3><span class="step">1</span>Problem setup</h3>
+
+  <p>Find the complex coefficient $c$ that minimizes:</p>
+
+  <div class="eqn">
+    $$J = |e|^2 = e \cdot e^*, \quad e = d - c\phi$$
+  </div>
+
+  <p>Here $d$, $\phi$, and $c$ are all complex.</p>
+
+  <h3><span class="step">2</span>Decompose c into real and imaginary parts</h3>
+
+  <p>A complex variable cannot be differentiated directly, so split it:</p>
+
+  <div class="eqn">
+    $$c = a + jb$$
+  </div>
+
+  <p>$a$ and $b$ are real. Now $J$ becomes a real-valued function of $(a, b)$, to which ordinary calculus applies.</p>
+
+  <h3><span class="step">3</span>Expand J</h3>
+
+  <p>Start from $e = d - c\phi$ and its conjugate $e^* = d^* - c^*\phi^*$:</p>
+
+  <p>Substituting $c = a+jb$ into $e$ and $c^* = a-jb$ into $e^*$:</p>
+
+  <div class="eqn">
+    $$e = d - (a+jb)\phi, \quad e^* = d^* - (a-jb)\phi^*$$
+  </div>
+
+  <p>Multiply (four terms expanded):</p>
+
+  <div class="eqn">
+    $$J = e e^* = |d|^2 - d(a-jb)\phi^* - (a+jb)\phi d^* + (a^2+b^2)|\phi|^2$$
+  </div>
+
+  <p>(Using $cc^* = (a+jb)(a-jb) = a^2 + b^2$ and $\phi\phi^* = |\phi|^2$.)</p>
+
+  <h3><span class="step">4</span>Partial derivative with respect to a (b held constant)</h3>
+
+  <table>
+    <tr><th>Term</th><th>Derivative w.r.t. a</th></tr>
+    <tr><td>$|d|^2$</td><td>$0$ (constant)</td></tr>
+    <tr><td>$-d(a-jb)\phi^*$</td><td>$-d\phi^*$</td></tr>
+    <tr><td>$-(a+jb)\phi d^*$</td><td>$-\phi d^*$</td></tr>
+    <tr><td>$(a^2+b^2)|\phi|^2$</td><td>$2a|\phi|^2$</td></tr>
+  </table>
+
+  <p>Summing:</p>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial a} = -d\phi^* - \phi d^* + 2a|\phi|^2$$
+  </div>
+
+  <p>Use the identity $d\phi^* + d^*\phi = 2\,\text{Re}(d\phi^*)$ (a complex number plus its conjugate equals twice its real part):</p>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial a} = -2\,\text{Re}(d\phi^*) + 2a|\phi|^2$$
+  </div>
+
+  <h3><span class="step">5</span>Partial derivative with respect to b (a held constant)</h3>
+
+  <p>Note: differentiating $(a-jb)$ w.r.t. $b$ gives $-j$; differentiating $(a+jb)$ w.r.t. $b$ gives $+j$.</p>
+
+  <table>
+    <tr><th>Term</th><th>Derivative w.r.t. b</th></tr>
+    <tr><td>$|d|^2$</td><td>$0$</td></tr>
+    <tr><td>$-d(a-jb)\phi^*$</td><td>$-d \cdot (-j) \cdot \phi^* = +jd\phi^*$</td></tr>
+    <tr><td>$-(a+jb)\phi d^*$</td><td>$-(+j)\phi d^* = -j\phi d^*$</td></tr>
+    <tr><td>$(a^2+b^2)|\phi|^2$</td><td>$2b|\phi|^2$</td></tr>
+  </table>
+
+  <p>Summing:</p>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial b} = j(d\phi^* - d^*\phi) + 2b|\phi|^2$$
+  </div>
+
+  <p>Use the identity $d\phi^* - d^*\phi = 2j\,\text{Im}(d\phi^*)$. Then $j \cdot 2j\,\text{Im}(\cdot) = -2\,\text{Im}(\cdot)$:</p>
+
+  <div class="eqn">
+    $$\frac{\partial J}{\partial b} = -2\,\text{Im}(d\phi^*) + 2b|\phi|^2$$
+  </div>
+
+  <h3><span class="step">6</span>Combine into a complex gradient</h3>
+
+  <p>Define:</p>
+
+  <div class="eqn">
+    $$\nabla_c J = \frac{\partial J}{\partial a} + j\frac{\partial J}{\partial b}$$
+  </div>
+
+  <p>Substituting the two partials:</p>
+
+  <div class="eqn">
+    $$\nabla_c J = -2[\text{Re}(d\phi^*) + j\,\text{Im}(d\phi^*)] + 2(a+jb)|\phi|^2$$
+  </div>
+
+  <p><strong>Key identity</strong>: $\text{Re}(X) + j\,\text{Im}(X) = X$ for any complex $X$. So the bracket equals $d\phi^*$, and $a+jb = c$:</p>
+
+  <div class="eqn">
+    $$\nabla_c J = -2 d\phi^* + 2c\phi\phi^* = -2\phi^*(d - c\phi) = -2 e \phi^*$$
+  </div>
+
+  <h3><span class="step">7</span>Apply gradient descent</h3>
+
+  <div class="eqn">
+    $$c_{new} = c - \mu \nabla_c J = c + 2\mu \cdot e \cdot \phi^*$$
+  </div>
+
+  <p>Absorb the constant $2$ into $\mu$:</p>
+
+  <div class="eqn">
+    $$\boxed{c_{new} = c + \mu \cdot e \cdot \phi^*}$$
+  </div>
+
+  <div class="box good">
+    <span class="label">Key insight</span>
+    The conjugate originates in <strong>Step 5</strong>: when differentiating w.r.t. $b$, $\phi$ contributes $-j$ and $\phi^*$ contributes $+j$. This asymmetry causes $\phi^*$ to survive while $\phi$ cancels in the recombination.
+    <br><br>
+    <strong>Gradient direction = error $e$ multiplied by the conjugated regressor $\phi^*$.</strong>
+  </div>
+
+  <h3>6.1 Real vs. complex side by side</h3>
+  <table>
+    <tr><th>Case</th><th>Update</th></tr>
+    <tr><td>Real</td><td>$c \leftarrow c + \mu \cdot e \cdot \phi$</td></tr>
+    <tr><td>Complex</td><td>$c \leftarrow c + \mu \cdot e \cdot \phi^*$</td></tr>
+  </table>
+  <p>In the real case $\phi^* = \phi$, so the conjugate is invisible. The moment the variables become complex, the conjugate must appear.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="newton">
+  <h2>7. Newton's Method</h2>
+
+  <h3>7.1 Limitation of LMS</h3>
+
+  <p>LMS only looks at the slope (first derivative): it tells you the direction but <strong>not how far to step</strong>. Therefore $\mu$ must be very small for safety, leading to slow convergence.</p>
+
+  <h3>7.2 Newton's insight</h3>
+
+  <p>Newton also looks at the curvature (<strong>second derivative</strong>):</p>
+
+  <div class="twocol">
+    <div>
+      <h4>Large curvature (narrow valley)</h4>
+      <div class="ascii">    \    /
+     \  /
+      \/
+   take small steps</div>
+    </div>
+    <div>
+      <h4>Small curvature (wide valley)</h4>
+      <div class="ascii">  \        /
+   \      /
+    \____/
+  take larger steps</div>
+    </div>
+  </div>
+
+  <h3>7.3 Formula</h3>
+
+  <div class="eqn">
+    $$c_{new} = c - H^{-1} \cdot \nabla J$$
+  </div>
+
+  <p>where $H$ is the <strong>Hessian</strong> (matrix of second derivatives).</p>
+
+  <ul>
+    <li><strong>Slope provides direction</strong> ($\nabla J$).</li>
+    <li><strong>Curvature provides distance</strong> ($H^{-1}$).</li>
+    <li>$H^{-1} \cdot \nabla J$ equals &ldquo;gradient divided by curvature&rdquo; &mdash; how far to move.</li>
+  </ul>
+
+  <h3>7.4 Analogy</h3>
+
+  <table>
+    <tr><th>Method</th><th>How it descends</th></tr>
+    <tr><td>LMS</td><td>&ldquo;I will only take tiny steps&rdquo; (fixed step size).</td></tr>
+    <tr><td>Newton</td><td>&ldquo;I will compute the optimal jump and take it, assuming a clean quadratic landscape.&rdquo;</td></tr>
+  </table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ls">
+  <h2>8. Least Squares: Why LS Equals Newton</h2>
+
+  <p>This section is the keystone of the whole tutorial. Once you see why LS equals Newton, you understand why solving GMP via LS is automatically a Newton step.</p>
+
+  <h3>8.1 The LS formula</h3>
+
+  <p>Stack $N$ samples into matrices:</p>
+
+  <div class="eqn">
+    $$\Phi = \begin{bmatrix} \phi_1^\mathsf{T} \\ \phi_2^\mathsf{T} \\ \vdots \\ \phi_N^\mathsf{T} \end{bmatrix}, \quad e = \begin{bmatrix} e_1 \\ e_2 \\ \vdots \\ e_N \end{bmatrix}$$
+  </div>
+
+  <p>The closed-form LS solution is:</p>
+
+  <div class="eqn">
+    $$\boxed{c = (\Phi^\mathsf{H}\Phi)^{-1} \Phi^\mathsf{H} e}$$
+  </div>
+
+  <h3>8.2 Why LS equals Newton</h3>
+
+  <p>LS minimizes:</p>
+
+  <div class="eqn">
+    $$J(c) = \|e - \Phi c\|^2$$
+  </div>
+
+  <p>What does this function look like?</p>
+
+  <div class="ascii">J
+|\                /|
+| \              / |
+|  \            /  |   &lt;-- exact parabola (bowl)
+|   \          /   |
+|    \        /    |
+|     \______/     |
+|        ^         |
+|     minimum      |
+|________________&gt; c</div>
+
+  <p><strong>It is exactly a parabola</strong> (an elliptical bowl in higher dimensions). No pits, no bumps, no distortion.</p>
+
+  <h3>8.3 Newton's remarkable property on a quadratic bowl</h3>
+
+  <div class="box tip">
+    <span class="label">Key fact</span>
+    Newton's method locally approximates the cost as a bowl and jumps to the bottom of that approximation. <strong>On a true quadratic bowl the approximation equals the real cost, so a single Newton step lands at the global minimum.</strong>
+  </div>
+
+  <h3>8.4 Proof: LS equals Newton</h3>
+
+  <p><strong>Step 1: compute the gradient of J</strong></p>
+
+  <div class="eqn">
+    $$\nabla J = -2\Phi^\mathsf{H}(e - \Phi c)$$
+  </div>
+
+  <p><strong>Step 2: compute the Hessian of J</strong></p>
+
+  <p>Differentiate the gradient once more:</p>
+
+  <div class="eqn">
+    $$H = \frac{\partial \nabla J}{\partial c} = 2\Phi^\mathsf{H}\Phi$$
+  </div>
+
+  <p>Note: <strong>$H$ does not depend on $c$</strong>! It is a constant matrix, meaning the curvature is uniform &mdash; an exact bowl.</p>
+
+  <p><strong>Step 3: apply Newton's formula (starting from $c=0$)</strong></p>
+
+  <div class="eqn">
+    $$\Delta c = -H^{-1} \cdot \nabla J = -(2\Phi^\mathsf{H}\Phi)^{-1} \cdot (-2\Phi^\mathsf{H} e)$$
+  </div>
+
+  <p>The two factors of $2$ cancel:</p>
+
+  <div class="eqn">
+    $$\boxed{\Delta c = (\Phi^\mathsf{H}\Phi)^{-1} \Phi^\mathsf{H} e}$$
+  </div>
+
+  <div class="box good">
+    <span class="label">Identical to the LS solution</span>
+    This is the textbook closed-form LS solution. Therefore <strong>LS solution = a single Newton step on a quadratic bowl</strong>.
+  </div>
+
+  <h3>8.5 1D numerical example</h3>
+
+  <p>Suppose we have a single sample: $e = 10$, $\phi = 2$. By inspection, the answer is $c = e/\phi = 5$.</p>
+
+  <h4>LMS (pure gradient)</h4>
+
+  <pre><code>Start at c=0, mu=0.05:
+
+iter  c       e_now = 10 - phi*c    dc = mu * e_now * phi
+0    0.00    10.0                  +1.0
+1    1.00    8.0                   +0.8
+2    1.80    6.4                   +0.64
+3    2.44    5.12                  +0.512
+...  ...     ...                   ...
+20   ~5.0    ~0                    ~0</code></pre>
+
+  <p>Around <strong>20 iterations</strong> to reach the minimum.</p>
+
+  <h4>Newton (= LS)</h4>
+
+  <pre><code>grad J = -2 * phi * (e - phi*c) = -2 * 2 * (10 - 0) = -40
+H      = 2 * phi^2 = 2 * 4 = 8
+dc     = -grad J / H = 40 / 8 = 5
+
+c_new = 0 + 5 = 5    Done in one step.</code></pre>
+
+  <p>Or directly via the LS formula:</p>
+
+  <pre><code>Phi^H Phi = 4
+Phi^H e   = 20
+dc        = 20 / 4 = 5    Same answer.</code></pre>
+
+  <h3>8.6 Physical meaning of each symbol</h3>
+
+  <table>
+    <tr><th>LS expression</th><th>Newton meaning</th><th>Physical meaning</th></tr>
+    <tr><td>$\Phi^\mathsf{H}e$</td><td>Negative gradient</td><td>How steep the current slope is</td></tr>
+    <tr><td>$\Phi^\mathsf{H}\Phi$</td><td>Hessian divided by 2</td><td>How deep and narrow the bowl is</td></tr>
+    <tr><td>$(\Phi^\mathsf{H}\Phi)^{-1}$</td><td>Inverse Hessian</td><td>Dividing by curvature gives step length</td></tr>
+    <tr><td>The full $(\Phi^\mathsf{H}\Phi)^{-1}\Phi^\mathsf{H}e$</td><td>Newton step</td><td>The optimal jump distance</td></tr>
+  </table>
+
+  <h3>8.7 Why a real DPD still needs iterations</h3>
+
+  <p>If LS equals Newton and lands in one step, <strong>why does a typical DPD implementation iterate five times?</strong></p>
+
+  <div class="twocol">
+    <div>
+      <h4>The bowl we assume</h4>
+      <div class="ascii">  \    /
+   \  /
+    \/
+LS model (perfect quadratic)</div>
+    </div>
+    <div>
+      <h4>What we actually have</h4>
+      <div class="ascii">  \      /
+   \    /
+    \  /\
+     \/  \  &lt;-- local distortion
+PA reality</div>
+    </div>
+  </div>
+
+  <p>LS computes &ldquo;jump 5&rdquo; under the <strong>linear-model assumption</strong>, but the PA is nonlinear:</p>
+
+  <ul>
+    <li>The model predicts a jump of 5.</li>
+    <li>After jumping, $y$ is not 5 (the PA reacts nonlinearly).</li>
+    <li>Residual error remains &rarr; solve again &rarr; jump again.</li>
+  </ul>
+
+  <p>Each iteration <strong>corrects the model mismatch</strong>. Multiplying by $\mu &lt; 1$ prevents overshoot. This is the spirit of <strong>ILC (Iterative Learning Control)</strong>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ls-vs-lms">
+  <h2>9. LS vs LMS: Disambiguation</h2>
+
+  <p>This section addresses the confusion caused by the similar names &ldquo;LS&rdquo; and &ldquo;LMS&rdquo;.</p>
+
+  <h3>9.1 One-line difference</h3>
+
+  <table>
+    <tr><th></th><th>Acronym meaning</th><th>One-sentence summary</th></tr>
+    <tr><td><strong>LS</strong></td><td>Least <strong>Squares</strong></td><td>&ldquo;Collect an entire batch of data, then compute the optimal solution in one shot.&rdquo;</td></tr>
+    <tr><td><strong>LMS</strong></td><td>Least <strong>Mean Square</strong></td><td>&ldquo;Data arrive one sample at a time; nudge the coefficients with each sample.&rdquo;</td></tr>
+  </table>
+
+  <p>Both have the <strong>same objective</strong> (minimize the sum of squared errors), but the <strong>operating mode is opposite</strong> (batch vs. online).</p>
+
+  <h3>9.2 Classroom vs. self-study analogy</h3>
+
+  <div class="twocol">
+    <div>
+      <h4>LS: grade after collecting all exams</h4>
+      <p>The teacher collects 100 exam papers and computes the best class-wide answer in a single pass.<br>
+      <strong>One large computation, one optimal solution.</strong></p>
+    </div>
+    <div>
+      <h4>LMS: learn as you go</h4>
+      <p>Adjust slightly after each question, then proceed to the next, then adjust again.<br>
+      <strong>Cheap per sample, but many samples needed to approach the optimum.</strong></p>
+    </div>
+  </div>
+
+  <h3>9.3 Side-by-side mathematics</h3>
+
+  <div class="twocol">
+    <div>
+      <h4>LS (batch, one-shot)</h4>
+      <p>Solve once with $N$ samples:</p>
+      $$c = (\Phi^\mathsf{H}\Phi)^{-1} \Phi^\mathsf{H} e$$
+    </div>
+    <div>
+      <h4>LMS (online, one step per sample)</h4>
+      <p>For each new sample $(\phi_n, e_n)$:</p>
+      $$c \leftarrow c + \mu \cdot e_n \cdot \phi_n^*$$
+    </div>
+  </div>
+
+  <h3>9.4 Visualization: same hill, different routes</h3>
+
+  <div class="ascii">LS (helicopter):              LMS (walking):
+
+   start                       start -&gt; walk -&gt; walk -&gt; ... -&gt; walk
+    |                                ^   each sample is a compass reading
+    |   whoosh
+    v
+   destination (optimum)        destination (optimum)
+
+   1 computation                N computations
+   expensive per computation    cheap per computation
+   needs the full dataset       updates immediately on each sample</div>
+
+  <h3>9.5 Key connection: LMS is an online approximation of LS</h3>
+
+  <p>The LS gradient (over all samples):</p>
+
+  <div class="eqn">
+    $$\nabla J_{LS} = -2 \sum_{n=1}^{N} e_n \phi_n^*$$
+  </div>
+
+  <p>The LMS gradient (from a single sample, used as a proxy for the full gradient):</p>
+
+  <div class="eqn">
+    $$\nabla J_{LMS} \approx -2 \cdot e_n \phi_n^*$$
+  </div>
+
+  <p>This is why the name is &ldquo;Least <strong>Mean</strong> Square&rdquo;: the objective is the same bowl as LS, but the descent path uses a per-sample (mean) gradient estimate.</p>
+
+  <h3>9.6 When to use which</h3>
+
+  <table>
+    <tr><th>Scenario</th><th>Choice</th><th>Reason</th></tr>
+    <tr><td>You already have a batch of data (offline MATLAB)</td><td class="good">LS</td><td>Matrix inversion is cheap on a computer; finish in one solve</td></tr>
+    <tr><td>Samples arrive in real time (FPGA / ASIC)</td><td class="good">LMS</td><td>Update per sample as it arrives</td></tr>
+    <tr><td>System drifts (PA changes with temperature)</td><td class="good">LMS</td><td>Continuously tracks the drift</td></tr>
+    <tr><td>You want convergence in one step</td><td class="good">LS</td><td>One-shot solution on a linear model</td></tr>
+    <tr><td>Memory is limited</td><td class="good">LMS</td><td>No need to store a large matrix</td></tr>
+  </table>
+
+  <h3>9.7 The three-layer pyramid (review)</h3>
+
+  <div class="ascii">              Solve entire dataset at once
+               +---------+
+               |   LS    |   &lt;-- used by typical MATLAB code
+               +----+----+
+                    | add a Newton step size mu
+                    v
+               +---------+
+               | Newton  |   &lt;-- alternative name for the LS solution
+               +----+----+
+                    | switch to one-sample-at-a-time
+                    v
+               +---------+
+               |  LMS    |   &lt;-- used in the classical derivation
+               +---------+
+              sample-by-sample updates</div>
+
+  <p><strong>All three minimize the same $J$</strong>; the differences are &ldquo;how many samples in the gradient estimate&rdquo; and &ldquo;whether to divide by the Hessian&rdquo;.</p>
+
+  <h3>9.8 Mnemonic</h3>
+
+  <div class="box tip">
+    <span class="label">Simplest mnemonic</span>
+    <ul style="margin: 6px 0;">
+      <li><strong>LS</strong> has an <strong>S</strong> without <strong>M</strong>: it sums (<strong>S</strong>um) all samples in one shot.</li>
+      <li><strong>LMS</strong> has the extra <strong>M</strong>: each sample acts as a Mean (<strong>M</strong>) gradient estimate.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="gmp">
+  <h2>10. GMP in Practice: Does Anyone Use LMS?</h2>
+
+  <h3>10.1 Short answer</h3>
+
+  <table>
+    <tr><th>Scenario</th><th>What is used</th><th>Reason</th></tr>
+    <tr><td>MATLAB / offline analysis</td><td class="good">LS / WLS-ILC</td><td>Matrix inversion is cheap; fast convergence</td></tr>
+    <tr><td>FPGA / ASIC real-time DPD</td><td class="good">NLMS / RLS</td><td>Hardware inversion is expensive; updates per sample</td></tr>
+    <tr><td>Pure LMS on raw GMP</td><td class="warn">Rarely used</td><td>Slow and unstable (explained below)</td></tr>
+  </table>
+
+  <h3>10.2 Why pure LMS struggles with GMP</h3>
+
+  <p>The GMP basis looks like (simplified):</p>
+
+  <pre><code>phi(n) = [ x(n), x(n)|x(n)|^2, x(n)|x(n)|^4, x(n-1), x(n-1)|x(n-1)|^2, ... ]
+          ^      ^               ^               ^
+          small  smaller         very small      ...</code></pre>
+
+  <div class="box warn">
+    <span class="label">Issue 1: regressors span many orders of magnitude</span>
+    Higher-order terms (such as $x|x|^4$) are numerically much smaller than the linear term and are <strong>highly correlated</strong> with each other.
+    This makes the <strong>eigenvalue spread of $\Phi^\mathsf{H}\Phi$ very large</strong> (often $10^6 \sim 10^9$).
+  </div>
+
+  <p><strong>Fundamental weakness of LMS</strong>:</p>
+  <ul>
+    <li>Convergence speed is limited by the <strong>smallest eigenvalue</strong>.</li>
+    <li>Divergence threshold is set by the <strong>largest eigenvalue</strong>: $\mu &lt; 2/\lambda_{\max}$.</li>
+    <li>$\mu$ must be tiny to keep the largest-eigenvalue mode stable.</li>
+    <li>That same tiny $\mu$ makes the smallest-eigenvalue mode <strong>nearly stationary</strong>.</li>
+    <li>Result: low-order coefficients converge long before the high-order ones budge.</li>
+  </ul>
+
+  <p>Practically, pure LMS on GMP often needs $10^5 \sim 10^6$ samples to converge, and $\mu$ requires extensive tuning.</p>
+
+  <h3>10.3 LMS variants used in practice</h3>
+
+  <h4>1. NLMS (Normalized LMS) &mdash; the most common variant</h4>
+
+  <div class="eqn">
+    $$c_{new} = c + \frac{\mu}{\|\phi\|^2 + \epsilon} \cdot e \cdot \phi^*$$
+  </div>
+
+  <p>Dividing per sample by the regressor's energy <strong>auto-scales the step size</strong>.</p>
+  <ul>
+    <li>Addresses the magnitude disparity across GMP regressors.</li>
+    <li>Still cheap (one extra division).</li>
+    <li>Widely used in DPD reference designs from Xilinx, TI, and others.</li>
+  </ul>
+
+  <h4>2. RLS (Recursive Least Squares) &mdash; an online Newton-style method</h4>
+
+  <p>Update $(\Phi^\mathsf{H}\Phi)^{-1}$ recursively via the Sherman-Morrison formula instead of inverting from scratch each time:</p>
+
+  <pre><code>For each new sample, update P_n = (Phi^H Phi)^-1 in O(K^2) operations</code></pre>
+
+  <ul>
+    <li>Convergence speed approaches LS (around $10^2 \sim 10^3$ samples).</li>
+    <li>Roughly $K$ times more expensive than LMS ($K$ = number of coefficients).</li>
+    <li>Commercial DPD chips often implement RLS-family algorithms internally.</li>
+  </ul>
+
+  <h4>3. APA (Affine Projection Algorithm) &mdash; between LMS and RLS</h4>
+
+  <p>Each step solves a small LS over the most recent $P$ samples. $P=1$ reduces to NLMS; $P=K$ approaches RLS.</p>
+
+  <h3>10.4 Typical industry choices</h3>
+
+  <table>
+    <tr><th>Source</th><th>Algorithm</th></tr>
+    <tr><td>Academic literature (Morgan, Ghannouchi)</td><td>Mostly LS, with some NLMS / RLS adaptive variants</td></tr>
+    <tr><td>Early DPD systems</td><td>LMS / Sign-LMS</td></tr>
+    <tr><td>Modern base stations (e.g., Ericsson, Nokia)</td><td>RLS variants with slower LS recalibration loops</td></tr>
+    <tr><td>Xilinx Zynq RFSoC reference design</td><td>NLMS-based GMP</td></tr>
+    <tr><td>A typical MATLAB ILC implementation</td><td>WLS + Newton step ($\mu = 0.8$)</td></tr>
+  </table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="code">
+  <h2>11. Mapping the Theory to MATLAB Code</h2>
+
+  <p>Below we map the theory of Sections 1&ndash;10 to a typical B-spline GMP DPD ILC implementation.</p>
+
+  <h3>11.1 Core update statement</h3>
+
+  <p>Key lines in a typical implementation:</p>
+
+  <pre><code>AtWb     = wls_build_AtWb_memory(...);          % compute the gradient direction
+c_flat   = AtWA_full \ AtWb;                    % solve LS -&gt; Newton direction
+c_update = reshape(c_flat, K, T_terms);
+c_matrix = c_matrix + mu * c_update;            % ILC step (mu = 0.8)</code></pre>
+
+  <h3>11.2 Theoretical correspondence</h3>
+
+  <table>
+    <tr><th>Code</th><th>Theory</th><th>Notes</th></tr>
+    <tr>
+      <td><code>err_sw = (x_tgt - y(n)) * sw</code></td>
+      <td>$e = x - y$</td>
+      <td>Correct error direction (desired $-$ actual)</td>
+    </tr>
+    <tr>
+      <td><code>conj(phi_i) * err_sw</code></td>
+      <td>$e \cdot \phi^*$</td>
+      <td>Conjugate applied to the regressor, matching the derivation</td>
+    </tr>
+    <tr>
+      <td><code>AtWb</code> accumulation</td>
+      <td>$\Phi^\mathsf{H} W e$</td>
+      <td>Weighted gradient direction</td>
+    </tr>
+    <tr>
+      <td><code>AtWA_full</code></td>
+      <td>$\Phi^\mathsf{H} W \Phi$</td>
+      <td>Weighted Hessian (divided by 2)</td>
+    </tr>
+    <tr>
+      <td><code>AtWA_full \ AtWb</code></td>
+      <td>$(\Phi^\mathsf{H}W\Phi)^{-1}\Phi^\mathsf{H}We$</td>
+      <td>Newton direction = LS solution</td>
+    </tr>
+    <tr>
+      <td><code>c + mu * c_update</code></td>
+      <td>$c + \mu \Delta c$</td>
+      <td>ILC step; $\mu = 0.8$ guards against PA nonlinearity overshoot</td>
+    </tr>
+  </table>
+
+  <h3>11.3 Why $\mu = 0.8$ does not diverge</h3>
+
+  <div class="box good">
+    <span class="label">Key point</span>
+    Pure LMS typically requires $\mu$ on the order of 0.01, but this is a <strong>Newton-preconditioned update</strong>.
+    Newton has already divided by the Hessian, so $\Delta c$ is already &ldquo;the actual amount by which $c$ should change&rdquo;.
+    Setting $\mu = 0.8$ corresponds to taking 80&#37; of the recommended change and saving 20&#37; for the next iteration &mdash; standard ILC under-relaxation.
+  </div>
+
+  <h3>11.4 Where did the conjugate go?</h3>
+
+  <p>The derivation emphasizes that $\phi$ must be conjugated, yet the LS-based code does not call <code>conj()</code> explicitly. Why is it still correct?</p>
+
+  <p>Because the conjugate is <strong>embedded in $\Phi^\mathsf{H}$</strong>:</p>
+
+  <div class="eqn">
+    $$\Phi^\mathsf{H} = (\Phi^\mathsf{T})^* = \text{transpose} + \text{element-wise conjugate}$$
+  </div>
+
+  <table>
+    <tr><th>MATLAB syntax</th><th>Behaviour</th><th>Correct?</th></tr>
+    <tr><td><code>Phi' * Phi</code></td><td><code>'</code> is the Hermitian (includes conjugate)</td><td class="good">Correct</td></tr>
+    <tr><td><code>Phi.' * Phi</code></td><td><code>.'</code> is plain transpose (<strong>no conjugate</strong>)</td><td class="bad">Wrong; converges to the mirror image</td></tr>
+    <tr><td><code>Phi \ e</code></td><td>Internally uses the normal equation with conjugate</td><td class="good">Correct</td></tr>
+  </table>
+
+  <div class="box warn">
+    <span class="label">Python / NumPy</span>
+    <code>Phi.T</code> is plain transpose (no conjugate); use <code>Phi.conj().T</code> for the Hermitian.
+    <code>A @ B</code> does <strong>not</strong> auto-conjugate complex matrices.
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="tips">
+  <h2>12. Practical Considerations</h2>
+
+  <h3>12.1 Gain normalization</h3>
+
+  <div class="eqn">
+    $$e = x - \frac{y}{G}$$
+  </div>
+
+  <p>$G$ is the linear PA gain. Without normalization, $e$ retains a DC offset and the coefficients drift continuously.</p>
+
+  <h3>12.2 Time and phase alignment</h3>
+
+  <p>The time delay and phase offset between $x$ and $y$ <strong>must be calibrated first</strong>:</p>
+
+  <ul>
+    <li>If samples are not time-aligned, the error signal is meaningless.</li>
+    <li>If the phase is not aligned, even matched magnitudes leave $e$ rotating.</li>
+  </ul>
+
+  <p>Common procedure:</p>
+  <ol>
+    <li>Use cross-correlation to estimate the integer-sample delay.</li>
+    <li>Use a Farrow / fractional-delay filter to remove sub-sample offset.</li>
+    <li>Estimate and compensate the phase offset ($y \cdot e^{-j\theta}$).</li>
+  </ol>
+
+  <h3>12.3 Step size $\mu$</h3>
+
+  <ul>
+    <li>Direct learning is more sensitive to $\mu$ than indirect learning.</li>
+    <li>Pure LMS: start around $\mu = 0.01$.</li>
+    <li>LS-ILC: start around $\mu = 0.5 \sim 0.8$.</li>
+    <li>If coefficients oscillate without converging, halve $\mu$ first.</li>
+  </ul>
+
+  <h3>12.4 Direct vs. Indirect, LMS vs. LS: two independent dimensions</h3>
+
+  <div class="box warn">
+    <span class="label">A frequent source of confusion</span>
+    Many readers assume that &ldquo;<strong>direct learning requires per-sample LMS updates</strong>&rdquo;, then see a MATLAB implementation that batches 5000 samples, solves LS, and applies $c = c + \mu \cdot \Delta c$ &mdash; and conclude something is wrong.
+    <strong>Nothing is wrong.</strong> Direct/Indirect and LMS/LS are two independent dimensions and can be combined freely.
+  </div>
+
+  <h4>Two independent dimensions</h4>
+
+  <table>
+    <tr><th>Dimension</th><th>Options</th><th>Question being answered</th></tr>
+    <tr>
+      <td><strong>Architecture</strong></td>
+      <td>Direct vs. Indirect</td>
+      <td>&ldquo;<strong>How is the error defined?</strong> What are we fitting?&rdquo;</td>
+    </tr>
+    <tr>
+      <td><strong>Algorithm</strong></td>
+      <td>LMS vs. LS vs. Newton</td>
+      <td>&ldquo;<strong>How do we minimize</strong> that error?&rdquo;</td>
+    </tr>
+  </table>
+
+  <h4>2x2 combination matrix (mix and match)</h4>
+
+  <table>
+    <tr>
+      <th></th>
+      <th>LMS (per-sample)</th>
+      <th>LS (batch)</th>
+    </tr>
+    <tr>
+      <td><strong>Indirect</strong><br>(fit a post-inverse)</td>
+      <td>Rare</td>
+      <td>Classical post-inverse identification (Morgan, Kim, etc.)</td>
+    </tr>
+    <tr>
+      <td><strong>Direct</strong><br>(fit the linearization error)</td>
+      <td>FPGA adaptive DPD</td>
+      <td class="good">Typical offline MATLAB implementation</td>
+    </tr>
+  </table>
+
+  <h4>The real distinction between direct and indirect</h4>
+
+  <p>It is not about LMS vs. LS but about <strong>how the regressor $\Phi$ is built</strong> and <strong>how the error $e$ is computed</strong>:</p>
+
+  <table>
+    <tr>
+      <th></th>
+      <th>Direct (typical MATLAB ILC)</th>
+      <th>Indirect</th>
+    </tr>
+    <tr>
+      <td>Input that builds $\Phi$</td>
+      <td><strong>$x$</strong> (reference)</td>
+      <td><strong>$y$</strong> (PA output)</td>
+    </tr>
+    <tr>
+      <td>Error $e$</td>
+      <td>$x - y/G$ (linearization error)</td>
+      <td>$z_{old} - \Phi(y) \cdot c$ (post-inverse fit error)</td>
+    </tr>
+    <tr>
+      <td>Objective</td>
+      <td>Drive $y \approx x$ directly</td>
+      <td>Assume post-inverse $\approx$ pre-inverse</td>
+    </tr>
+    <tr>
+      <td>Speed vs. accuracy</td>
+      <td>Slower but more accurate (optimizes the true target)</td>
+      <td>Faster but biased (the assumption may not hold)</td>
+    </tr>
+  </table>
+
+  <div class="box tip">
+    <span class="label">Fingerprints of a direct implementation</span>
+    Look for code where the regressor is built from $x$ (the reference) and the error is computed as <code>x_tgt - y</code>. Both indicate <strong>direct learning</strong>.
+  </div>
+
+  <h4>Typical two-stage flow (reorganized)</h4>
+
+  <pre><code>Stage 1 (indirect warm-up):
+    Build Phi from y; LS-fit the post-inverse -&gt; c1 (rough initial guess)
+    Pros: produces a decent initial value in one solve
+    Cons: post-inverse != pre-inverse implies a residual bias
+
+Stage 2 (direct fine-tuning):
+    Build Phi from x; error e = x - y/G
+
+    Two options at this stage:
+
+    (a) Per-sample LMS:  c = c + mu * e * conj(phi)
+        Suitable for: FPGA / real-time hardware / drifting systems
+
+    (b) Batch LS:        dc = (Phi^H Phi)^-1 Phi^H e
+                         c = c + mu * dc
+        Suitable for: MATLAB / offline / fast convergence in 1-5 iterations
+
+    Both minimize the same J, only the path differs.
+Final result: c_final</code></pre>
+
+  <h4>Conjugate caveats (applicable to both options)</h4>
+
+  <table>
+    <tr><th>Where</th><th>Conjugate needed?</th><th>Reason</th></tr>
+    <tr><td>The $\phi$ inside the update (basis)</td><td class="good">Yes</td><td>Required by the complex-gradient derivation</td></tr>
+    <tr><td>The coefficient $c$ itself</td><td class="bad">No</td><td>$c$ is a parameter, not a gradient direction</td></tr>
+  </table>
+
+  <p>When combining stages, simply add: <code>c_final = c1 + dc</code>. <strong>Do not conjugate either $c_1$ or $\Delta c$.</strong></p>
+
+  <div class="box tip">
+    <span class="label">Where the conjugate hides in the LS form</span>
+    The LS form has no explicit <code>conj()</code>, but the conjugate is embedded in $\Phi^\mathsf{H}$ (the <code>'</code> operator in MATLAB is the Hermitian transpose, which includes the conjugate).
+    Therefore <code>Phi' \ e</code> or <code>(Phi'*Phi) \ (Phi'*e)</code> already includes the conjugate, equivalent to $\phi^*$ in the LMS form.
+    <strong>But <code>Phi.'</code> (plain transpose without conjugate) is incorrect.</strong>
+  </div>
+
+  <div class="box warn">
+    <span class="label">If Stage 2 produces conj(c1)</span>
+    Almost certainly one of:
+    <ul style="margin: 6px 0;">
+      <li>LMS form: the $\phi$ in the update was not conjugated.</li>
+      <li>LS form: <code>.'</code> (plain transpose) was used instead of <code>'</code> (Hermitian).</li>
+    </ul>
+    Either error reverses the gradient direction and converges to the mirror solution.
+  </div>
+
+  <!-- ===================================================================== -->
+  <h3>12.5 Indirect 1-shot vs Direct with $\mu = 1$: which is better?</h3>
+
+  <p>Two common questions:</p>
+  <ul>
+    <li>&ldquo;Can I just solve LS once on $(x, y)$ to obtain the GMP coefficients?&rdquo;</li>
+    <li>&ldquo;If I set $\mu = 1$ in direct LS, does it converge in one step too?&rdquo;</li>
+  </ul>
+
+  <p>The two approaches look similar but <strong>solve different optimization problems and yield different results</strong>.</p>
+
+  <h4>The two approaches</h4>
+
+  <div class="twocol">
+    <div>
+      <h4>Approach A: Indirect 1-shot</h4>
+      <pre><code>Build Phi from y; target is x
+Solve LS once:
+  c = (Phi(y)^H Phi(y))^-1 Phi(y)^H x
+
+Apply directly as DPD:
+  z = Phi(x) * c</code></pre>
+      <strong>Compute once, deploy.</strong>
+    </div>
+    <div>
+      <h4>Approach B: Direct + LS + $\mu = 1$</h4>
+      <pre><code>Iteration k:
+  Build Phi from x
+  e_k = x - y_k
+  dc  = (Phi(x)^H Phi(x))^-1 Phi(x)^H e_k
+  c_{k+1} = c_k + 1 * dc</code></pre>
+      <strong>One LS per iteration; requires a new $y_k$ measurement first.</strong>
+    </div>
+  </div>
+
+  <h4>The truth about &ldquo;one-shot convergence&rdquo;</h4>
+
+  <table>
+    <tr><th></th><th>Indirect 1-shot</th><th>Direct + $\mu = 1$</th></tr>
+    <tr><td>Does it finish in one step?</td><td>Yes (it is by definition a single solve)</td><td>The formula does, but you must first measure $y$</td></tr>
+    <tr><td>If the PA is linear</td><td>Still biased (explained below)</td><td class="good">Theoretically converges in one step</td></tr>
+    <tr><td>If the PA is nonlinear</td><td>Bias is fixed</td><td>May overshoot; 2-3 iterations</td></tr>
+    <tr><td>Can it improve with more iterations?</td><td class="bad">No (re-solving gives the same answer)</td><td class="good">Yes (residual error decreases each iteration)</td></tr>
+  </table>
+
+  <h4>Why Indirect 1-shot is not optimal even when it &ldquo;converges in one step&rdquo;</h4>
+
+  <div class="box bad">
+    <span class="label">Critical assumption</span>
+    Indirect assumes: <strong>&ldquo;The PA's post-inverse &asymp; the PA's pre-inverse&rdquo;</strong>.
+  </div>
+
+  <pre><code>You fit:    y -&gt; x   (post-inverse)
+You deploy: x -&gt; z   (pre-inverse)
+                  ^
+        These two directions are not the same function!</code></pre>
+
+  <p>Mathematically, the PA is a function $y = f(z)$.</p>
+  <ul>
+    <li><strong>Pre-inverse</strong> (what the DPD should be): $z = f^{-1}(x)$ such that $f(z) = x$.</li>
+    <li><strong>Post-inverse</strong> (what indirect learns): mapping $y$ back to $z$ &mdash; evaluated at different input points.</li>
+  </ul>
+
+  <p>If $f$ is <strong>linear and invertible</strong>, both directions describe the same function and indirect works.<br>
+  But for a GaN PA, $f$ is strongly nonlinear with memory effects, so <strong>the GMP-optimal coefficients differ for the two directions</strong>, and indirect has a residual bias.</p>
+
+  <h4>Why direct + $\mu = 1$ is &ldquo;theoretically&rdquo; one-step</h4>
+
+  <p>Recall Section 8 (LS = Newton):</p>
+  <div class="eqn">
+    $$J(c) = \|x - y(c)\|^2$$
+  </div>
+
+  <p><strong>If the PA is perfectly linear</strong> ($y = G \cdot \Phi(x) \cdot c$), $J$ is an exact quadratic in $c$, so Newton (= LS) lands at the minimum in one step.</p>
+
+  <p><strong>But the PA is not perfectly linear</strong>:</p>
+  <ul>
+    <li>$y(c)$ is a nonlinear function of $c$.</li>
+    <li>LS provides only a <strong>locally linearized Newton step</strong> (Gauss-Newton).</li>
+    <li>The step lands at the minimum of the linear approximation, not the true minimum.</li>
+    <li>Residual error remains &rarr; iterate again.</li>
+  </ul>
+
+  <div class="ascii">True J surface:      \    /\
+                    \  /  \  &lt;-- local distortion
+                     \/    \
+                  Gauss-Newton lands here
+                          ^ not the true minimum</div>
+
+  <h4>The risk of $\mu = 1$</h4>
+
+  <div class="ascii">   J
+    |\
+    | \      you expected to land here
+    |  \      v
+    |   \   o---------------o (overshoot to the opposite slope)
+    |    \ /
+    |     v
+    |   true minimum</div>
+
+  <p>With a <strong>strongly nonlinear PA and $\mu = 1$</strong>, you risk:</p>
+  <ul>
+    <li>Overshooting the minimum &rarr; oscillation between sides.</li>
+    <li>High-order coefficients blowing up &rarr; NMSE actually worsens.</li>
+    <li>Appearing to converge but stuck at a local point.</li>
+  </ul>
+
+  <p>This is why a typical MATLAB implementation uses <strong>$\mu = 0.8$</strong>: keep a 20&#37; safety margin and progress steadily each iteration.</p>
+
+  <h4>Typical NMSE behaviour</h4>
+
+  <div class="ascii">NMSE
+  |
+-25+-------------------------------- No DPD
+  |
+  |
+  |   o   Indirect 1-shot stops here (hits a ceiling)
+-35+---o-----------------------------
+  |     \
+  |      \   Direct + mu=1 first step (may overshoot)
+-40+------o\
+  |        \\___
+  |         \   \___   Direct + mu=1 if it converges smoothly
+-45+----------o--------o-
+  |
+-48+---------------------o-- Direct + mu=0.8 final (best)
+  |                 1 2 3 4 5  iteration</div>
+
+  <h4>Summary of the three approaches</h4>
+
+  <table>
+    <tr><th>Scenario</th><th>Recommendation</th></tr>
+    <tr><td>Just want a quick baseline</td><td>Indirect 1-shot (takes seconds)</td></tr>
+    <tr><td>Want real linearization</td><td>Direct + LS with $\mu = 0.5 \sim 0.8$ and 5 ILC iterations</td></tr>
+    <tr><td>PA behaves very cleanly</td><td>Direct with $\mu = 1$; 2-3 iterations</td></tr>
+    <tr><td>PA has strong compression / memory</td><td>Always $\mu &lt; 1$; start from 0.5</td></tr>
+    <tr><td><strong>Industrial best practice</strong></td><td><strong>Indirect warm-up followed by direct fine-tuning (Section 12.6)</strong></td></tr>
+  </table>
+
+  <!-- ===================================================================== -->
+  <h3>12.6 Two-stage implementation: Indirect warm-up + Direct fine-tuning</h3>
+
+  <p>Combine the strengths of Section 12.5: <strong>use indirect 1-shot to obtain a good initial point, then refine with direct ILC</strong>. This is the most common industrial strategy.</p>
+
+  <h4>Full procedure</h4>
+
+  <pre><code>Stage 1 (indirect warm-up, 1 measurement + 1 LS solve):
+   1. Send x through the PA (no DPD); measure y_0 (baseline).
+   2. Build Phi(y_0); target is x.
+   3. Solve LS: c_indirect = (Phi(y_0)^H Phi(y_0))^-1 Phi(y_0)^H x
+
+Stage 2 (direct fine-tuning, N iterations):
+   c_matrix &lt;- c_indirect    // copy directly; no conjugate, no rescaling
+
+   for k = 1 : n_iter
+       z = applyDPD(x, c_matrix)
+       y = PA(z)                          // k-th measurement
+       e = x - y
+       dc = (Phi(x)^H Phi(x))^-1 Phi(x)^H e
+       c_matrix = c_matrix + mu * dc     // mu = 0.5 ~ 0.8
+   end</code></pre>
+
+  <h4>Why this beats starting direct from identity</h4>
+
+  <table>
+    <tr><th>Starting point</th><th>Magnitude of $e$ at iteration 1</th><th>Iterations to converge</th></tr>
+    <tr><td>Identity (typical default)</td><td>Large (the full PA distortion)</td><td>5 iterations</td></tr>
+    <tr><td><strong>$c_{indirect}$</strong> (after warm-up)</td><td>Medium (only the indirect bias remains)</td><td class="good"><strong>2-3 iterations</strong></td></tr>
+  </table>
+
+  <p>Indirect already removes around 80&#37; of the distortion in one solve; the remaining 20&#37; is the post-inverse vs. pre-inverse bias, which direct ILC removes.</p>
+
+  <h4>Three pitfalls to avoid</h4>
+
+  <div class="box bad">
+    <span class="label">Pitfall 1: conjugating c_indirect</span>
+    <pre style="margin: 8px 0; background: rgba(255,255,255,0.5);"><code>c_matrix = conj(c_indirect);   % Wrong; converges to the mirror.
+c_matrix = c_indirect;         % Correct.</code></pre>
+    <strong>$c$ is a parameter, not a gradient direction</strong>; no conjugate is needed. The conjugate from the derivation applies only to the $\phi$ inside the update.
+  </div>
+
+  <div class="box bad">
+    <span class="label">Pitfall 2: inconsistent basis structure between stages</span>
+    The two stages must share the same GMP / B-spline configuration: <strong>terms, K, deg, t_kv</strong>;
+    otherwise $c_{indirect}$ cannot be aligned with the direct $c_{matrix}$ slots.
+    <pre style="margin: 8px 0; background: rgba(255,255,255,0.5);"><code>% Stage 1 and Stage 2 must share:
+terms, K, t_kv, deg, T_terms   // must be identical</code></pre>
+  </div>
+
+  <div class="box bad">
+    <span class="label">Pitfall 3: setting $\mu = 1$ in Stage 2</span>
+    Do not set $\mu = 1$ just because Stage 1 provided a warm start. The warm start does <strong>not guarantee</strong> you are inside the true quadratic basin &mdash;
+    the first direct step can still overshoot. <strong>$\mu = 0.5 \sim 0.8$ retains safety margin.</strong>
+  </div>
+
+  <h4>Expected performance</h4>
+
+  <div class="ascii">NMSE
+  |
+-25+--- Identity start (typical default)
+  |
+-32+--- After indirect (end of Stage 1)
+  |
+-40+--- Direct iteration 1 (Stage 2 step 1)
+  |
+-45+--- Direct iteration 3
+  |
+-48+--- Direct iteration 5 (converged)</div>
+
+  <p>Total iterations typically drop from <strong>5 to 3</strong>, saving 40&#37; of measurement time (PA measurement is usually the slowest step).</p>
+
+  <div class="box good">
+    <span class="label">Conclusion</span>
+    &ldquo;Indirect to obtain the initial coefficients, then direct ILC to fine-tune&rdquo; is the <strong>industry-standard two-stage strategy</strong>,
+    faster than direct from scratch and more accurate than indirect alone. The only cost is the extra Stage 1 LS solve.
+  </div>
+
+  <h4>Why c_indirect can seamlessly initialize the direct stage</h4>
+
+  <p>This returns to the three-layer regressor distinction in Section 4.5:</p>
+
+  <table>
+    <tr><th>Layer</th><th>Indirect</th><th>Direct</th><th>Consistent?</th></tr>
+    <tr>
+      <td>Model blueprint<br>(terms, K, delays, deg, t_kv)</td>
+      <td>Same</td>
+      <td>Same</td>
+      <td class="good">Yes</td>
+    </tr>
+    <tr>
+      <td>Regressor values<br>(entries of the $\phi$ matrix)</td>
+      <td>Built from $y$</td>
+      <td>Built from $x$</td>
+      <td class="bad">No</td>
+    </tr>
+    <tr>
+      <td>Optimal coefficient values</td>
+      <td>$c_{indirect}^{opt}$</td>
+      <td>$c_{direct}^{opt}$</td>
+      <td class="bad">No</td>
+    </tr>
+    <tr>
+      <td><strong>Coefficient slot meaning</strong></td>
+      <td>Slot $k$ = weight of term $k$</td>
+      <td>Slot $k$ = weight of term $k$</td>
+      <td class="good"><strong>Yes</strong></td>
+    </tr>
+  </table>
+
+  <p>The last row is the key: <strong>because both stages share the same blueprint, each slot in the $c$ vector has the same physical meaning</strong>. Therefore $c_{indirect}$ is a meaningful starting point for the direct stage, which only needs to fine-tune from $c_{indirect}$ toward $c_{direct}^{opt}$.</p>
+
+  <h4>Code-level details</h4>
+
+  <p>Stage 1 and Stage 2 must share the following variables so the coefficient slots align:</p>
+
+  <pre><code>% Shared variables (must be identical):
+deg, nSeg, t_kv, K           % B-spline basis definition
+terms (m1, m2, type)         % GMP terms structure
+T_terms                      % number of terms
+lam, w_alpha, w_pow          % WLS weighting and regularization
+
+% Stage 1 (Indirect): the |.| argument of phi uses y
+Bx_indirect = buildBspl(abs(y_baseline), t_kv, deg, K);
+% ... solve for c_indirect (size K x T_terms, identical to direct c_matrix)
+
+% Stage 2 (Direct): the |.| argument of phi uses x
+c_matrix = c_indirect;       % direct copy; slots aligned
+Bx_direct = buildBspl(r, t_kv, deg, K);  % r = abs(x)
+% ... ILC iteration c_matrix = c_matrix + mu * c_update;</code></pre>
+
+  <div class="box warn">
+    <span class="label">Do not mix dense GMP in one stage with sparse memory in the other</span>
+    If Stage 1 uses 9 terms while Stage 2 uses 15 terms, the slot counts do not match;
+    copying $c_{indirect}$ into $c_{matrix}$ misaligns the slots or fails the dimension check.
+    <strong>The terms structure must be identical.</strong>
+  </div>
+
+  <div class="box good">
+    <span class="label">One-sentence justification of the two-stage strategy</span>
+    Indirect and direct have <strong>different regressor values and different optimal $c$</strong>,
+    but as long as they share the <strong>same model blueprint</strong>, the coefficient slots have the same meaning,
+    and $c_{indirect}$ is a natural initial value for the direct stage.
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="cheatsheet">
+  <h2>13. Quick Reference, Debugging, and Mnemonics</h2>
+
+  <h3>13.1 Complete update formula</h3>
+
+  <div class="eqn">
+    $$\boxed{c_{new} = c + \mu \cdot (x - y) \cdot \text{conj}(\phi)}$$
+  </div>
+
+  <h3>13.2 Overview of the four algorithms</h3>
+
+  <table>
+    <tr><th>Method</th><th>Formula</th><th>$\mu$ range</th><th>Convergence speed</th></tr>
+    <tr>
+      <td>LMS (single sample)</td>
+      <td>$c \mathrel{+}= \mu \cdot e \cdot \phi^*$</td>
+      <td>$10^{-5} \sim 10^{-2}$</td>
+      <td>Slow</td>
+    </tr>
+    <tr>
+      <td>NLMS (single sample, normalized)</td>
+      <td>$c \mathrel{+}= \frac{\mu}{\|\phi\|^2} e \phi^*$</td>
+      <td>$10^{-2} \sim 1$</td>
+      <td>Medium</td>
+    </tr>
+    <tr>
+      <td>RLS (online Newton)</td>
+      <td>Recursively update $P = (\Phi^\mathsf{H}\Phi)^{-1}$</td>
+      <td>No need to tune</td>
+      <td>Fast</td>
+    </tr>
+    <tr>
+      <td>LS / WLS-ILC (typical MATLAB)</td>
+      <td>$c \mathrel{+}= \mu (\Phi^\mathsf{H}\Phi)^{-1}\Phi^\mathsf{H}e$</td>
+      <td>$0.3 \sim 1$</td>
+      <td>Very fast</td>
+    </tr>
+  </table>
+
+  <h3>13.3 Debugging checklist</h3>
+
+  <table>
+    <tr><th>Symptom</th><th>Likely cause</th></tr>
+    <tr><td>Divergence</td><td>$e$ written as $y - x$; or $\mu$ too large</td></tr>
+    <tr><td>Converges to the conjugate mirror</td><td>The update omits $\text{conj}(\phi)$</td></tr>
+    <tr><td>Residual DC offset after convergence</td><td>Gain normalization was skipped</td></tr>
+    <tr><td>Random jitter without convergence</td><td>$x$ and $y$ are not time-aligned</td></tr>
+    <tr><td>Results depend heavily on initialization</td><td>Phase not aligned; or model is ill-conditioned</td></tr>
+    <tr><td>Low-order coefficients converge but high-order ones do not</td><td>Pure LMS on GMP; eigenvalue spread too large &mdash; switch to NLMS or LS</td></tr>
+  </table>
+
+  <h3>13.4 Mnemonic for the derivation</h3>
+
+  <ol>
+    <li>Split $c = a + jb$.</li>
+    <li>Differentiate w.r.t. $a$ and $b$ separately.</li>
+    <li>Combine into $\partial J/\partial a + j\,\partial J/\partial b$.</li>
+    <li>Obtain $-2 \cdot e \cdot \phi^*$.</li>
+    <li>Gradient descent gives $c + \mu \cdot e \cdot \phi^*$.</li>
+  </ol>
+
+  <h3>13.5 One sentence per concept</h3>
+
+  <div class="box tip">
+    <ul style="margin: 6px 0;">
+      <li><strong>Derivative</strong>: &ldquo;how much $f$ changes when $x$ changes a little&rdquo;.</li>
+      <li><strong>Gradient descent</strong>: &ldquo;take a small step toward lower $J$&rdquo;.</li>
+      <li><strong>LMS</strong>: &ldquo;take one step per sample&rdquo;.</li>
+      <li><strong>$\text{conj}(\phi)$</strong>: &ldquo;the natural form of the gradient in complex space&rdquo;.</li>
+      <li><strong>Newton</strong>: &ldquo;use curvature to compute the optimal step length&rdquo;.</li>
+      <li><strong>LS</strong>: &ldquo;Newton on a perfect quadratic bowl; one step to the bottom&rdquo;.</li>
+      <li><strong>LS-ILC</strong>: &ldquo;LS with a fractional step to guard against PA-nonlinearity overshoot&rdquo;.</li>
+    </ul>
+  </div>
+
+  <h3>13.6 LS vs LMS: ultimate mnemonic</h3>
+
+  <div class="box good">
+    <ul style="margin: 6px 0;">
+      <li><strong>LS</strong> has an <strong>S</strong> without <strong>M</strong>: sums (<strong>S</strong>um) all samples at once.</li>
+      <li><strong>LMS</strong> has the extra <strong>M</strong>: each sample acts as a mean (<strong>M</strong>ean) gradient estimate.</li>
+      <li>Both descend the same hill (the same $J$); only the path differs.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  Released under the MIT License. See the comment block at the top of this file for the full text.<br>
+  This tutorial covers Direct DPD with complex LMS, Newton's method, and least squares.
+</footer>
+
+</main>
+</div>
+
+</body>
+</html>
